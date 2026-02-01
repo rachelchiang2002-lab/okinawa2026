@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 沖繩動態行程表</title>
+    <style>
+        :root { --primary-color: #007AFF; --bg-color: #F2F2F7; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg-color); margin: 0; padding-bottom: 20px; }
+        header { background: var(--primary-color); color: white; padding: 15px; text-align: center; }
+        .nav-tabs { display: flex; overflow-x: auto; background: white; padding: 10px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .tab-btn { border: none; padding: 8px 18px; margin: 0 5px; border-radius: 20px; white-space: nowrap; cursor: pointer; background: #eee; font-weight: bold; color: #666; }
+        .tab-btn.active { background: var(--primary-color); color: white; }
+        .event-card { background: white; border-radius: 12px; padding: 15px; margin: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .time { color: var(--primary-color); font-weight: bold; font-size: 1.1rem; }
+        .title { font-weight: bold; margin: 5px 0; font-size: 1.1rem; }
+        .desc { font-size: 0.95rem; color: #444; white-space: pre-wrap; line-height: 1.5; }
+        .map-btn { display: block; background: #E5F1FF; color: var(--primary-color); text-align: center; padding: 10px; border-radius: 10px; text-decoration: none; font-weight: 600; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<header><h1>2026 沖繩之旅 📱</h1></header>
+<nav class="nav-tabs" id="tabNav"></nav>
+<div id="content">載入中，請稍候...</div>
+
+<script>
+// 修正處：務必確保網址被單引號包圍
+const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTASpJtu56QnYW5vhlVTj4WNBDNEkwJDCau0ZaD9lWha3vvC6gxl9PdjT3UXECqUL_6UO8qVbQFMHiW/pub?output=csv';
+
+let scheduleData = {};
+
+async function init() {
+    try {
+        const response = await fetch(csvUrl);
+        if (!response.ok) throw new Error('網路回應不正確');
+        const data = await response.text();
+        
+        // 使用正則表達式處理換行，並跳過標題列
+        const rows = data.split(/\r?\n/).slice(1); 
+
+        rows.forEach(row => {
+            // 進階解析：處理 CSV 中包含逗號的欄位內容
+            const columns = row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+            if (columns.length < 3) return; 
+
+            // 去除多餘引號與空白
+            const day = columns[0].replace(/^"|"$/g, '').trim();
+            const time = columns[1].replace(/^"|"$/g, '').trim();
+            const title = columns[2].replace(/^"|"$/g, '').trim();
+            const desc = (columns[3] || "").replace(/^"|"$/g, '').replace(/""/g, '"').trim();
+            const map = (columns[4] || "").replace(/^"|"$/g, '').trim();
+
+            if (!day) return;
+            if (!scheduleData[day]) scheduleData[day] = [];
+            scheduleData[day].push({ time, title, desc, map });
+        });
+
+        const days = Object.keys(scheduleData);
+        if (days.length > 0) {
+            renderNav(days);
+            renderTab(days[0]);
+        } else {
+            document.getElementById('content').innerText = '試算表中沒有找到行程資料。';
+        }
+    } catch (e) {
+        console.error(e);
+        document.getElementById('content').innerText = '載入失敗，請確認網路連線或試算表發佈設定。';
+    }
+}
+
+function renderNav(days) {
+    const nav = document.getElementById('tabNav');
+    nav.innerHTML = '';
+    days.forEach(day => {
+        const btn = document.createElement('button');
+        btn.className = 'tab-btn';
+        btn.innerText = day;
+        btn.onclick = (e) => {
+            renderTab(day);
+            // 點擊後自動滾動到最左邊
+            e.target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        };
+        nav.appendChild(btn);
+    });
+}
+
+function renderTab(day) {
+    const content = document.getElementById('content');
+    content.innerHTML = '';
+    
+    if (scheduleData[day]) {
+        scheduleData[day].forEach(item => {
+            content.innerHTML += `
+                <div class="event-card">
+                    <div class="time">${item.time}</div>
+                    <div class="title">${item.title}</div>
+                    <div class="desc">${item.desc}</div>
+                    ${item.map ? `<a href="${item.map}" class="map-btn" target="_blank">📍 開啟地圖導航</a>` : ''}
+                </div>
+            `;
+        });
+    }
+
+    // 更新頁籤狀態
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.innerText === day);
+    });
+    window.scrollTo(0, 0);
+}
+
+init();
+</script>
+</body>
+</html>
